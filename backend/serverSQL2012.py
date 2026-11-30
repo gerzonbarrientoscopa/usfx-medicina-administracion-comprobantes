@@ -162,6 +162,10 @@ class TipoPagoCreate(AnyModel):
     office_id: Optional[str] = None
 
 
+class TipoPagoCaducidad(AnyModel):
+    fecha_caducidad: date
+
+
 class AmbienteCreate(AnyModel):
     nombre: str
     descripcion: str = ""
@@ -1536,6 +1540,47 @@ async def update_concept(
         """UPDATE tipos_pagos SET codigo=?,id_clasificador=?,nombre=?,monto=?,
              descripcion=?,inicio=?,fin=? WHERE id=? AND office_id=?""",
         (b.codigo, b.id_clasificador, name, b.monto, b.descripcion, b.inicio, b.fin, tid, oid),
+        write=True,
+    )
+    return await concept_with_classifier(tid)
+
+
+@api.post("/conceptos-recaudacion/{tid}/caducar")
+@api.post("/tipos-pagos/{tid}/caducar")
+async def expire_concept(
+    tid: str, b: TipoPagoCaducidad, u=Depends(roles("Administrador"))
+):
+    target = await sql(
+        "SELECT office_id FROM tipos_pagos WHERE id=?", (tid,), one=True
+    )
+    if not target:
+        raise HTTPException(404, "Concepto no encontrado.")
+    oid = target["office_id"]
+    await office_scope_sql(u, oid)
+
+    latest = await sql(
+        """SELECT MAX(p.fecha_pago) ultima_fecha
+           FROM pagos p
+           WHERE p.office_id=? AND (
+             p.id_tipo_pago=? OR EXISTS(
+               SELECT 1 FROM pago_items i
+               WHERE i.pago_id=p.id AND i.id_tipo_pago=?
+             )
+           )""",
+        (oid, tid, tid),
+        one=True,
+    )
+    latest_payment_date = (latest or {}).get("ultima_fecha")
+    if latest_payment_date and b.fecha_caducidad < latest_payment_date:
+        raise HTTPException(
+            400,
+            "La fecha de caducidad no puede ser anterior al último comprobante. "
+            f"Ingrese {latest_payment_date.strftime('%d/%m/%Y')} o una fecha posterior.",
+        )
+
+    await sql(
+        "UPDATE tipos_pagos SET fin=? WHERE id=? AND office_id=?",
+        (b.fecha_caducidad, tid, oid),
         write=True,
     )
     return await concept_with_classifier(tid)
