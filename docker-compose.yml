@@ -3,20 +3,27 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backend
+      args:
+        VERSION_SQL: ${COMPROBANTES_SQL_VERSION:-2012}
+    container_name: comprobantes-backend-sql
     restart: unless-stopped
+    env_file:
+      - .env
     environment:
-      SQLSERVER_HOST: "${SQLSERVER_HOST:-172.16.1.250,1433}"
+      COMPROBANTES_SQL_VERSION: ${COMPROBANTES_SQL_VERSION:-2012}
+      SQLSERVER_HOST: ${SQLSERVER_HOST:?Define SQLSERVER_HOST en .env}
       SQLSERVER_DATABASE: "${SQLSERVER_DATABASE:-ComprobantesDB}"
-      SQLSERVER_USER: "${SQLSERVER_USER:-usrweb_comprobantes}"
-      SQLSERVER_PASSWORD: "${SQLSERVER_PASSWORD:-}"
       SQLSERVER_DRIVER: "${SQLSERVER_DRIVER:-{ODBC Driver 17 for SQL Server}}"
-      SQLSERVER_CONNECTION_STRING: "${SQLSERVER_CONNECTION_STRING:-}"
-      SQLSERVER_TRUSTED_AUTH: "${SQLSERVER_TRUSTED_AUTH:-false}"
-      JWT_SECRET: "${JWT_SECRET:-}"
+      SQLSERVER_USER: ${SQLSERVER_USER:?Define SQLSERVER_USER en .env}
+      SQLSERVER_PASSWORD: ${SQLSERVER_PASSWORD:?Define SQLSERVER_PASSWORD en .env}
+      SQLSERVER_TRUSTED_AUTH: ${SQLSERVER_TRUSTED_AUTH:-false}
+      SQLSERVER_TRUST_SERVER_CERTIFICATE: ${SQLSERVER_TRUST_SERVER_CERTIFICATE:-yes}
+      SQLSERVER_CONNECTION_STRING: "${SQLSERVER_CONNECTION_STRING:-}"            
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
       SESSION_SECRET: "${SESSION_SECRET:-}"
-      ADMIN_EMAIL: "${ADMIN_EMAIL:-}"
-      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
-      ADMIN_NAME: "${ADMIN_NAME:-}"
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Define ADMIN_EMAIL en .env}
+      ADMIN_NAME: ${ADMIN_NAME:?Define ADMIN_NAME en .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Define ADMIN_PASSWORD en .env}
       CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:3001,http://127.0.0.1:3001}"
       CLIENTS_IMPORT_API_URL: "${CLIENTS_IMPORT_API_URL:-http://172.16.1.251/academica/api/personas/buscar}"
       CLIENTS_IMPORT_API_TOKEN: "${CLIENTS_IMPORT_API_TOKEN:-}"
@@ -34,7 +41,7 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 30s
+      start_period: 40s
 
   frontend:
     build:
@@ -43,6 +50,7 @@ services:
       args:
         REACT_APP_BASE_PATH: "${REACT_APP_BASE_PATH:-/}"
         REACT_APP_BACKEND_URL: "${REACT_APP_BACKEND_URL:-http://localhost:8002}"
+    container_name: comprobantes-frontend-sql
     restart: unless-stopped
     depends_on:
       backend:
